@@ -271,6 +271,7 @@ namespace {
                 Log("Detected OpenComposite\n");
             }
             m_isUnity = std::string_view(createInfo->applicationInfo.engineName) == "Unity";
+            m_isXrizerBridge = std::string_view(createInfo->applicationInfo.engineName) == "XRizer";
 
             // Dump the OpenXR runtime information to help debugging customer issues.
             XrInstanceProperties instanceProperties = {XR_TYPE_INSTANCE_PROPERTIES, nullptr};
@@ -681,7 +682,7 @@ namespace {
                         m_graphicsDevice =
                             graphics::WrapD3D11Device(d3dBindings->device, m_configManager, enableOculusQuirk);
                         break;
-                    } else if (entry->type == XR_TYPE_GRAPHICS_BINDING_D3D12_KHR) {
+                    } else if (!m_isXrizerBridge && entry->type == XR_TYPE_GRAPHICS_BINDING_D3D12_KHR) {
                         TraceLoggingWrite(g_traceProvider, "UseD3D12");
 
                         const XrGraphicsBindingD3D12KHR* d3dBindings =
@@ -694,6 +695,11 @@ namespace {
                     }
 
                     entry = entry->next;
+                }
+
+                if (m_isXrizerBridge && !m_graphicsDevice) {
+                    Log("Bypassing OpenXR Toolkit for XRizer session because graphics binding is not D3D11\n");
+                    return result;
                 }
 
                 if (m_graphicsDevice) {
@@ -3390,6 +3396,7 @@ namespace {
         std::string m_applicationName;
         bool m_isOpenComposite{false};
         bool m_isUnity{false};
+        bool m_isXrizerBridge{false};
         std::string m_runtimeName;
         std::string m_systemName;
         XrSystemId m_vrSystemId{XR_NULL_SYSTEM_ID};
